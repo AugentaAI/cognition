@@ -1,0 +1,28 @@
+{"text": "The agent merged PR #32 on 2026-10-09 to sort the recipe index.", "timestamp": "2026-10-09T23:10:00Z"}
+{"text": "Sorting 10k rows takes 1.2 s when just 250 new rows (2.5%) are added.", "timestamp": "2026-10-03T12:00:00Z"}
+{"text": "Try the new recipe after DEMO-24 closes, then compare the results.", "timestamp": "2026-10-10T08:00:00Z"}
+{"text": "The script in src/demo/config.py sets PAGE_SIZE to 50.", "timestamp": "2026-10-09T20:00:00Z"}
+{"text": "The p50 lookup fell from 50 ms to 24 ms after editing books.py.", "timestamp": "2026-10-05T10:00:00Z"}
+{"text": "The demo server returned 503 because a process used its 2Gi limit.", "timestamp": "2026-09-30T17:45:00Z"}
+{"text": "We will probably order more paper next week because only 10% remains.", "timestamp": "2026-10-03T09:00:00Z"}
+{"text": "Never check out a book while the library is closed.", "timestamp": "2026-10-10T07:00:00Z"}
+{"text": "Between 2026-09-17 and 2026-09-30 the library was closed for repairs.", "timestamp": "2026-10-01T06:00:00Z"}
+{"text": "A printed label costs about $0.02 and takes roughly 5 s.", "timestamp": "2026-10-10T05:00:00Z"}
+{"text": "The example used 100 input tokens for three questions.", "timestamp": "2026-10-10T22:00:00Z"}
+{"text": "A book with no title displays as untitled in the catalog.", "timestamp": "2026-09-27T14:00:00Z"}
+{"text": "LibraryWorkflow passes BookEventV2 to addBook and printReceipt.", "timestamp": "2026-09-20T11:00:00Z"}
+{"text": "The export restarts whenever booksAdded or booksRemoved changes.", "timestamp": "2026-10-10T06:00:00Z"}
+{"text": "Commit abcdef12 added the recipe index to https://example.org/demo/books.", "timestamp": "2026-10-10T04:00:00Z"}
+{"text": "The reader requested a list of new books by Oct 15 for DEMO-14.", "timestamp": "2026-10-08T16:00:00Z"}
+{"text": "Attendance rose by +5 pp across n=12 workshops.", "timestamp": "2026-10-09T13:00:00Z"}
+{"text": "Café résumé naïve: the reader saved ~/.config/demo/profile.json with 600 permissions.", "timestamp": "2026-10-02T09:00:00Z"}
+{"text": "Two of 14 custom tests failed yesterday on main, both in test_sort.py.", "timestamp": "2026-10-09T18:00:00Z"}
+{"text": "The server on 127.0.0.1:8080 is in the demo namespace.", "timestamp": "2026-09-11T21:00:00Z"}
+{"text": "A reader must return a book before borrowing another one (DEMO-16).", "timestamp": "2026-10-04T12:00:00Z"}
+{"text": "The large print edition appears to have a different page count.", "timestamp": "2026-10-09T22:00:00Z"}
+{"text": "The sample app changed from 1.2.3 to 1.3.0 and loads 100 rows.", "timestamp": "2026-10-01T10:00:00Z"}
+{"text": "Since Sept 28 the print job failed 3 times after about 2.5 minutes.", "timestamp": "2026-10-03T08:00:00Z"}
+{"text": "Set BOOKS_PER_PAGE to 20 to show 5 pages instead of 10.", "timestamp": "2026-10-09T21:00:00Z"}
+{"text": "A label costs $0.002 and a box costs $0.70.", "timestamp": "2026-10-10T05:30:00Z"}
+{"text": "The order of 中文 tokens must not shift offsets: see src/中文/notes.md and DEMO-12.", "timestamp": "2026-10-10T23:00:00Z"}
+{"text": "Last month the library received 100 books, a 2x increase.", "timestamp": "2026-11-02T10:00:00Z"}

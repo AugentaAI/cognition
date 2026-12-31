@@ -1,0 +1,35 @@
+[build-system]
+requires = ["setuptools>=77.0.3"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "augenta-cognition-ng-engine"
+version = "0.1.0"
+description = "Group embedded claims into evolving topics and track their structure over time."
+license = "Apache-2.0"
+license-files = ["LICENSE"]
+requires-python = ">=3.14"
+dependencies = [
+    "numpy>=2.5.1",
+    "scipy>=1.9",
+    "networkx>=3.0",
+    "augenta-cognition-at-classifier==0.1.0",
+    "augenta-cognition-llm-transport==0.1.0",
+]
+
+[project.optional-dependencies]
+# Rebuilding a checkpoint relies on the same partitioner version.
+partition = ["pymetis==2025.2.2"]
+test = ["pytest>=7", "pymetis==2025.2.2", "scikit-learn>=1.3", "threadpoolctl>=3"]
+
+[project.scripts]
+ng-engine = "cognition.ng_engine.cli:main"
+
+[tool.setuptools.packages.find]
+where = ["src"]
+include = ["cognition.ng_engine", "cognition.ng_engine.*"]
+namespaces = true
+
+[tool.uv.sources]
+augenta-cognition-at-classifier = { path = "../at-classifier", editable = true }
+augenta-cognition-llm-transport = { path = "../llm-transport", editable = true }

@@ -1,0 +1,44 @@
+{
+  "description": "Seq 1 shrinks 20 -> 5 members (Jaccard 0.25, overlap 1): it keeps its id with one update.",
+  "same_lineage": false,
+  "state": {
+    "namespace": "org_1:ws_1",
+    "next_seq": 2,
+    "identities": {
+      "eng_c73de7021df4465577b3fb45": {
+        "seq": 1,
+        "engine_id": "e002",
+        "members": ["n01", "n02", "n03", "n04", "n05", "n06", "n07", "n08", "n09", "n10", "n11", "n12", "n13", "n14", "n15", "n16", "n17", "n18", "n19", "n20"]
+      }
+    }
+  },
+  "formed": {
+    "e001": ["n01", "n02", "n03", "n04", "n05"]
+  },
+  "expected": {
+    "ids": {
+      "e001": "eng_c73de7021df4465577b3fb45"
+    },
+    "minted": [],
+    "retired": {},
+    "events": [
+      {
+        "kind": "update",
+        "id": "eng_c73de7021df4465577b3fb45",
+        "members_before": 20,
+        "members_after": 5
+      }
+    ],
+    "next_state": {
+      "namespace": "org_1:ws_1",
+      "next_seq": 2,
+      "identities": {
+        "eng_c73de7021df4465577b3fb45": {
+          "seq": 1,
+          "engine_id": "e001",
+          "members": ["n01", "n02", "n03", "n04", "n05"]
+        }
+      }
+    }
+  }
+}

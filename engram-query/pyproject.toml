@@ -1,0 +1,41 @@
+[build-system]
+requires = ["setuptools>=77.0.3"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "augenta-cognition-engram-query"
+version = "0.1.0"
+description = "Retrieve related claims and assemble context for answering questions."
+license = "Apache-2.0"
+license-files = ["LICENSE"]
+requires-python = ">=3.14"
+dependencies = [
+    "numpy>=2.5.1",
+    "augenta-cognition-llm-transport==0.1.0",
+    "augenta-cognition-phrases==0.1.0",
+]
+
+[project.optional-dependencies]
+test = [
+    "pytest>=7",
+    "augenta-cognition-ng-embedder==0.1.0",
+    "augenta-cognition-engram-query[deterministic]==0.1.0",
+]
+deterministic = ["augenta-cognition-ng-engine==0.1.0"]
+feedback = [
+    "augenta-cognition-ng-wpc-p==0.1.0",
+    "augenta-cognition-ng-embedder==0.1.0",
+    "augenta-cognition-ng-engine==0.1.0",
+]
+
+[tool.setuptools.packages.find]
+where = ["src"]
+include = ["cognition.engram_query", "cognition.engram_query.*"]
+namespaces = true
+
+[tool.uv.sources]
+augenta-cognition-llm-transport = { path = "../llm-transport", editable = true }
+augenta-cognition-ng-embedder = { path = "../ng-embedder", editable = true }
+augenta-cognition-ng-engine = { path = "../ng-engine", editable = true }
+augenta-cognition-ng-wpc-p = { path = "../ng-wpc-p", editable = true }
+augenta-cognition-phrases = { path = "../phrases", editable = true }

@@ -1,0 +1,48 @@
+{
+  "description": "A fold that forms nothing retires every identity, oldest first; next_seq does not move.",
+  "same_lineage": true,
+  "state": {
+    "namespace": "org_1:ws_1",
+    "next_seq": 3,
+    "identities": {
+      "eng_c73de7021df4465577b3fb45": {
+        "seq": 1,
+        "engine_id": "e001",
+        "members": ["n01", "n02", "n03", "n04"]
+      },
+      "eng_9c272040fb212b66363672f1": {
+        "seq": 2,
+        "engine_id": "e002",
+        "members": ["n05", "n06", "n07"]
+      }
+    }
+  },
+  "formed": {},
+  "expected": {
+    "ids": {},
+    "minted": [],
+    "retired": {
+      "eng_c73de7021df4465577b3fb45": null,
+      "eng_9c272040fb212b66363672f1": null
+    },
+    "events": [
+      {
+        "kind": "retire",
+        "id": "eng_c73de7021df4465577b3fb45",
+        "members_before": 4,
+        "members_after": 0
+      },
+      {
+        "kind": "retire",
+        "id": "eng_9c272040fb212b66363672f1",
+        "members_before": 3,
+        "members_after": 0
+      }
+    ],
+    "next_state": {
+      "namespace": "org_1:ws_1",
+      "next_seq": 3,
+      "identities": {}
+    }
+  }
+}

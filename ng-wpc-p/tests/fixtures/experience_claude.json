@@ -1,0 +1,83 @@
+{
+  "v": 2,
+  "receivedAt": "2026-07-16T09:00:10.000Z",
+  "connectorId": "link-demo-claude",
+  "connectorRevision": 1,
+  "org": "org-acme",
+  "workspace": "ws-default",
+  "routing": {
+    "connectorId": "link-demo-claude", "revision": 1,
+    "orgId": "org-acme", "workspaceId": "ws-default",
+    "kind": "agent", "direction": "inbound", "name": "demo claude-code",
+    "caller": { "type": "user", "userId": "user-demo", "orgId": "org-fixture" }
+  },
+  "src": "claude-code",
+  "sid": "sess-cc-1",
+  "proj": "/repo",
+  "type": "trajectory",
+  "events": [
+    {
+      "src": "claude-code", "sid": "sess-cc-1", "proj": "/repo",
+      "ts": "2026-07-16T09:00:00Z", "seq": 10, "turn": 3,
+      "kind": "session", "role": "system", "model": "fixture-model", "text": ""
+    },
+    {
+      "src": "claude-code", "sid": "sess-cc-1", "proj": "/repo",
+      "ts": "2026-07-16T09:00:01Z", "seq": 11, "turn": 3,
+      "kind": "msg", "role": "system", "text": "<system-reminder>context is running low</system-reminder>"
+    },
+    {
+      "src": "claude-code", "sid": "sess-cc-1", "proj": "/repo",
+      "ts": "2026-07-16T09:00:02Z", "seq": 12, "turn": 3,
+      "kind": "msg", "role": "user", "text": "Fix the failing test in auth.py"
+    },
+    {
+      "src": "claude-code", "sid": "sess-cc-1", "proj": "/repo",
+      "ts": "2026-07-16T09:00:03Z", "seq": 13, "turn": 3,
+      "kind": "msg", "role": "assistant", "text": "I'll read auth.py first to see how the token expiry is checked."
+    },
+    {
+      "src": "claude-code", "sid": "sess-cc-1", "proj": "/repo",
+      "ts": "2026-07-16T09:00:04Z", "seq": 14, "turn": 3,
+      "kind": "msg", "role": "assistant", "text": "The test likely compares a timestamp in the wrong unit."
+    },
+    {
+      "src": "claude-code", "sid": "sess-cc-1", "proj": "/repo",
+      "ts": "2026-07-16T09:00:05Z", "seq": 15, "turn": 3,
+      "kind": "tool", "role": "tool", "tool_name": "Read", "tool_status": "ok",
+      "text": "Read auth.py (120 lines)"
+    },
+    {
+      "src": "claude-code", "sid": "sess-cc-1", "proj": "/repo",
+      "ts": "2026-07-16T09:00:06Z", "seq": 16, "turn": 3,
+      "kind": "tool", "role": "tool", "tool_name": "Edit", "tool_status": "ok",
+      "text": ""
+    },
+    {
+      "src": "claude-code", "sid": "sess-cc-1", "proj": "/repo",
+      "ts": "2026-07-16T09:00:07Z", "seq": 17, "turn": 3,
+      "kind": "error", "role": "tool", "tool_name": "Bash", "tool_status": "error",
+      "text": "pytest auth_test.py failed: AssertionError: expiry compared in seconds, not ms"
+    },
+    {
+      "src": "claude-code", "sid": "sess-cc-1", "proj": "/repo",
+      "ts": "2026-07-16T09:00:08Z", "seq": 18, "turn": 3,
+      "kind": "tool", "role": "tool", "tool_name": "Bash", "tool_status": "ok",
+      "text": "Re-ran pytest auth_test.py: 4 passed"
+    },
+    {
+      "src": "claude-code", "sid": "sess-cc-1", "proj": "/repo",
+      "ts": "2026-07-16T09:00:09Z", "seq": 19, "turn": 3,
+      "kind": "msg", "role": "assistant",
+      "text": "Fixed: the test was comparing token expiry in seconds instead of milliseconds."
+    },
+    {
+      "src": "claude-code", "sid": "sess-cc-1", "proj": "/repo",
+      "ts": "2026-07-16T09:00:10Z", "seq": 20, "turn": 3,
+      "kind": "outcome", "role": "system", "tool_status": "ok", "text": "task complete"
+    }
+  ],
+  "data": [
+    "{\"type\":\"user\",\"uuid\":\"raw-1\",\"message\":{\"role\":\"user\",\"content\":\"Fix the failing test in auth.py — my key is sk-SHOULD-NEVER-BE-READ\"}}"
+  ]
+}

@@ -1,0 +1,40 @@
+{
+  "cases": [
+    {
+      "normalizer": "camelCase",
+      "event": {
+        "src": "claude-code",
+        "proj": "/repo",
+        "ts": "2026-01-02T00:00:00.000Z",
+        "seq": 21,
+        "kind": "tool",
+        "role": "tool",
+        "tool_status": "ok",
+        "in_tok": null,
+        "out_tok": null,
+        "cache_in_tok": null,
+        "cache_read_tok": null,
+        "text": "[tool_result] {\"issue\": {\"gitBranchName\":\"fixture/issue\",\"projectMilestone\":\"Fixture milestone\"}}",
+        "sid": "fixture-claude-code"
+      },
+      "claim": "The issue branch name is fixture/issue and the project milestone is Fixture milestone."
+    },
+    {
+      "normalizer": "snake_case",
+      "event": {
+        "src": "codex",
+        "proj": "/repo",
+        "ts": "2026-01-02T00:00:00.000Z",
+        "seq": 53,
+        "kind": "tool",
+        "role": "tool",
+        "tool_status": "ok",
+        "in_tok": null,
+        "out_tok": null,
+        "text": "[tool_result] [{\"type\": \"input_text\", \"text\": \"Script completed\\nOutput:\\n\"}, {\"type\": \"input_text\", \"text\": \"{\\\"exit_code\\\": 1, \\\"original_token_count\\\": 73, \\\"output\\\": \\\"File not found.\\\"}\"}]",
+        "sid": "fixture-codex"
+      },
+      "claim": "The script completed with exit code 1 and original token count 73."
+    }
+  ]
+}

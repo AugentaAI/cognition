@@ -1,0 +1,40 @@
+{
+  "description": "mint_id(namespace, seq) = 'eng_' + the first 24 hex digits of sha256('eng/v1|' + namespace + '|' + str(seq)), UTF-8. Computed with shasum.",
+  "vectors": [
+    {
+      "namespace": "org_1:ws_1",
+      "seq": 1,
+      "id": "eng_c73de7021df4465577b3fb45"
+    },
+    {
+      "namespace": "org_1:ws_1",
+      "seq": 2,
+      "id": "eng_9c272040fb212b66363672f1"
+    },
+    {
+      "namespace": "org_1:ws_1",
+      "seq": 3,
+      "id": "eng_f598423058377a7f7738c2d3"
+    },
+    {
+      "namespace": "tok_7f3a",
+      "seq": 1,
+      "id": "eng_96680a388d595f9b88db9aed"
+    },
+    {
+      "namespace": "org_2:ws_9",
+      "seq": 42,
+      "id": "eng_ad80f72541adc6ef9c53bc2c"
+    },
+    {
+      "namespace": "a|b:c",
+      "seq": 1000000,
+      "id": "eng_85b7b6d1ec63c02f5fa3eb3a"
+    },
+    {
+      "namespace": "org_é:ws_1",
+      "seq": 7,
+      "id": "eng_65790ea0e914fc48668e9740"
+    }
+  ]
+}

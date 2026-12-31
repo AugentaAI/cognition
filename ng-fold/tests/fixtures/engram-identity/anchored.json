@@ -1,0 +1,76 @@
+{
+  "description": "A continuation. e004 persisted but drifted until it shares 1 of seq 1's 6 nodes (no link): the engine matched it epoch by epoch, so it keeps seq 1. e005 keeps seq 2 the same way, and e010, unmatched and linked to seq 2, is a split child: an anchored identity is a matched one.",
+  "same_lineage": true,
+  "state": {
+    "namespace": "org_1:ws_1",
+    "next_seq": 3,
+    "identities": {
+      "eng_c73de7021df4465577b3fb45": {
+        "seq": 1,
+        "engine_id": "e004",
+        "members": ["n01", "n02", "n03", "n04", "n05", "n06"]
+      },
+      "eng_9c272040fb212b66363672f1": {
+        "seq": 2,
+        "engine_id": "e005",
+        "members": ["n20", "n21", "n22", "n23", "n24", "n25", "n26", "n27"]
+      }
+    }
+  },
+  "formed": {
+    "e004": ["n01", "n10", "n11", "n12", "n13", "n14", "n15", "n16", "n17"],
+    "e005": ["n20", "n21", "n22", "n23"],
+    "e010": ["n24", "n25", "n26", "n27"]
+  },
+  "expected": {
+    "ids": {
+      "e004": "eng_c73de7021df4465577b3fb45",
+      "e005": "eng_9c272040fb212b66363672f1",
+      "e010": "eng_f598423058377a7f7738c2d3"
+    },
+    "minted": ["eng_f598423058377a7f7738c2d3"],
+    "retired": {},
+    "events": [
+      {
+        "kind": "update",
+        "id": "eng_c73de7021df4465577b3fb45",
+        "members_before": 6,
+        "members_after": 9
+      },
+      {
+        "kind": "update",
+        "id": "eng_9c272040fb212b66363672f1",
+        "members_before": 8,
+        "members_after": 4
+      },
+      {
+        "kind": "split",
+        "id": "eng_9c272040fb212b66363672f1",
+        "members_before": 8,
+        "members_after": 4,
+        "into": ["eng_f598423058377a7f7738c2d3"]
+      }
+    ],
+    "next_state": {
+      "namespace": "org_1:ws_1",
+      "next_seq": 4,
+      "identities": {
+        "eng_c73de7021df4465577b3fb45": {
+          "seq": 1,
+          "engine_id": "e004",
+          "members": ["n01", "n10", "n11", "n12", "n13", "n14", "n15", "n16", "n17"]
+        },
+        "eng_9c272040fb212b66363672f1": {
+          "seq": 2,
+          "engine_id": "e005",
+          "members": ["n20", "n21", "n22", "n23"]
+        },
+        "eng_f598423058377a7f7738c2d3": {
+          "seq": 3,
+          "engine_id": "e010",
+          "members": ["n24", "n25", "n26", "n27"]
+        }
+      }
+    }
+  }
+}

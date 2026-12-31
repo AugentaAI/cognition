@@ -1,0 +1,70 @@
+{
+  "v": 2,
+  "receivedAt": "2026-07-16T10:00:08.000Z",
+  "connectorId": "link-demo-codex",
+  "connectorRevision": 1,
+  "org": "org-demo",
+  "workspace": "ws-default",
+  "routing": {
+    "connectorId": "link-demo-codex", "revision": 1,
+    "orgId": "org-demo", "workspaceId": "ws-default",
+    "kind": "agent", "direction": "inbound", "name": "demo codex",
+    "caller": { "type": "api-key", "apiKeyId": "key_demo" }
+  },
+  "src": "codex",
+  "sid": "sess-codex-1",
+  "proj": "/repo",
+  "type": "trajectory",
+  "events": [
+    {
+      "src": "codex", "sid": "sess-codex-1", "proj": "/repo",
+      "ts": "2026-07-16T10:00:00Z", "seq": 0, "turn": 1,
+      "kind": "session", "role": "system", "model": "fixture-model", "text": ""
+    },
+    {
+      "src": "codex", "sid": "sess-codex-1", "proj": "/repo",
+      "ts": "2026-07-16T10:00:01Z", "seq": 1, "turn": 1,
+      "kind": "msg", "role": "user", "text": "How do I get the CI pipeline green again?"
+    },
+    {
+      "src": "codex", "sid": "sess-codex-1", "proj": "/repo",
+      "ts": "2026-07-16T10:00:02Z", "seq": 2, "turn": 1,
+      "kind": "msg", "role": "assistant", "text": "Let me check the failing job logs."
+    },
+    {
+      "src": "codex", "sid": "sess-codex-1", "proj": "/repo",
+      "ts": "2026-07-16T10:00:03Z", "seq": 3, "turn": 1,
+      "kind": "tool", "role": "tool", "tool_name": "shell", "tool_status": "ok",
+      "text": "Ran gh run view 12345 --log-failed"
+    },
+    {
+      "src": "codex", "sid": "sess-codex-1", "proj": "/repo",
+      "ts": "2026-07-16T10:00:04Z", "seq": 4, "turn": 1,
+      "kind": "tool", "role": "tool", "tool_name": "shell", "tool_status": "ok",
+      "text": "Ran pytest -k test_deploy: 1 failed"
+    },
+    {
+      "src": "codex", "sid": "sess-codex-1", "proj": "/repo",
+      "ts": "2026-07-16T10:00:05Z", "seq": 5, "turn": 1,
+      "kind": "msg", "role": "assistant",
+      "text": "The deploy test fails because the staging URL changed."
+    },
+    {
+      "src": "codex", "sid": "sess-codex-1", "proj": "/repo",
+      "ts": "2026-07-16T10:00:06Z", "seq": 6, "turn": 1,
+      "kind": "tool", "role": "tool", "tool_name": "apply_patch", "tool_status": "ok",
+      "text": "Updated STAGING_URL in tests/conftest.py"
+    },
+    {
+      "src": "codex", "sid": "sess-codex-1", "proj": "/repo",
+      "ts": "2026-07-16T10:00:07Z", "seq": 7, "turn": 1,
+      "kind": "outcome", "role": "system", "tool_status": "ok", "text": "task complete"
+    },
+    {
+      "src": "codex", "sid": "sess-codex-1", "proj": "/repo",
+      "ts": "2026-07-16T10:00:08Z", "seq": 8, "turn": 1,
+      "kind": "msg", "role": "system",
+      "text": "<local-command-caveat>do you want to proceed?</local-command-caveat>"
+    }
+  ]
+}

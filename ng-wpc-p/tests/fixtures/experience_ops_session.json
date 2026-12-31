@@ -1,0 +1,108 @@
+{
+  "v": 2,
+  "receivedAt": "2026-01-01T00:00:07Z",
+  "connectorId": "connector-fixture",
+  "connectorRevision": 1,
+  "org": "org-fixture",
+  "workspace": "ws-fixture",
+  "src": "claude-code",
+  "sid": "fixture-ops-session",
+  "proj": "/repo",
+  "type": "trajectory",
+  "events": [
+    {
+      "src": "claude-code",
+      "proj": "/repo",
+      "ts": "2026-01-01T00:00:00Z",
+      "seq": 261,
+      "kind": "msg",
+      "role": "user",
+      "text": "How many recipes include vanilla? Which of those also use oats?",
+      "sid": "fixture-ops-session",
+      "turn": 1
+    },
+    {
+      "src": "claude-code",
+      "proj": "/repo",
+      "ts": "2026-01-01T00:00:01Z",
+      "seq": 262,
+      "kind": "msg",
+      "role": "assistant",
+      "text": "I'll check the recipes and list the matching file names.",
+      "sid": "fixture-ops-session",
+      "turn": 1
+    },
+    {
+      "src": "claude-code",
+      "proj": "/repo",
+      "ts": "2026-01-01T00:00:02Z",
+      "seq": 263,
+      "kind": "tool",
+      "role": "assistant",
+      "tool_name": "Bash",
+      "text": "[tool_use:Bash] {\"command\":\"grep -l vanilla recipes/*.txt\"}",
+      "sid": "fixture-ops-session",
+      "turn": 1
+    },
+    {
+      "src": "claude-code",
+      "proj": "/repo",
+      "ts": "2026-01-01T00:00:03Z",
+      "seq": 264,
+      "kind": "tool",
+      "role": "tool",
+      "tool_status": "ok",
+      "text": "[tool_result] recipes/muffins.txt\nrecipes/cookies.txt",
+      "sid": "fixture-ops-session",
+      "turn": 1
+    },
+    {
+      "src": "claude-code",
+      "proj": "/repo",
+      "ts": "2026-01-01T00:00:04Z",
+      "seq": 265,
+      "kind": "tool",
+      "role": "assistant",
+      "tool_name": "Bash",
+      "text": "[tool_use:Bash] {\"command\":\"grep -l oats recipes/muffins.txt recipes/cookies.txt\"}",
+      "sid": "fixture-ops-session",
+      "turn": 1
+    },
+    {
+      "src": "claude-code",
+      "proj": "/repo",
+      "ts": "2026-01-01T00:00:05Z",
+      "seq": 266,
+      "kind": "tool",
+      "role": "tool",
+      "tool_status": "ok",
+      "text": "[tool_result] recipes/cookies.txt",
+      "sid": "fixture-ops-session",
+      "turn": 1
+    },
+    {
+      "src": "claude-code",
+      "proj": "/repo",
+      "ts": "2026-01-01T00:00:06Z",
+      "seq": 267,
+      "kind": "msg",
+      "role": "assistant",
+      "text": "Two recipes include vanilla. Only the cookies also use oats.",
+      "sid": "fixture-ops-session",
+      "turn": 1
+    }
+  ],
+  "routing": {
+    "connectorId": "connector-fixture",
+    "revision": 1,
+    "orgId": "org-fixture",
+    "workspaceId": "ws-fixture",
+    "kind": "agent",
+    "direction": "inbound",
+    "name": "fixture",
+    "caller": {
+      "type": "user",
+      "userId": "user-fixture"
+    }
+  }
+}

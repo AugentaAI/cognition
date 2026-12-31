@@ -1,0 +1,992 @@
+% Self-contained preprint. Build with tectonic adaptive-consolidation.tex.
+\documentclass[11pt,letterpaper]{article}
+\usepackage[vmargin=1in,hmargin=1.08in,footskip=30pt]{geometry}
+\usepackage{amsmath,amssymb,mathtools}
+\usepackage{booktabs,tabularx,enumitem,caption}
+\usepackage{tikz,microtype}
+\usepackage{titlesec}
+\titlespacing*{\subsubsection}{0pt}{2.1ex plus .4ex minus .2ex}{.85ex plus .15ex}
+\usepackage[unicode,hidelinks,
+  pdftitle={Adaptive Topic Consolidation for Text Streams},
+  pdfauthor={Kevin Bedoya and Richard Ortega}]{hyperref}
+
+% Serif article typography, numbered pages and print-safe figures.
+\pagestyle{plain}
+\raggedbottom
+\linespread{1.03}
+\setlength{\emergencystretch}{1.25em}
+\widowpenalty=10000
+\clubpenalty=10000
+\displaywidowpenalty=10000
+\setlist{leftmargin=1.8em,topsep=4pt,itemsep=2pt,parsep=1pt}
+\captionsetup{font=small,labelfont=bf,labelsep=period,skip=7pt}
+\captionsetup[table]{position=top}
+\setlength{\textfloatsep}{15pt plus 2pt minus 2pt}
+\setlength{\intextsep}{14pt plus 2pt minus 2pt}
+\renewcommand{\arraystretch}{1.13}
+\newcolumntype{L}[1]{>{\raggedright\arraybackslash}p{#1}}
+\newcolumntype{Y}{>{\raggedright\arraybackslash}X}
+\colorlet{primary}{black}
+\colorlet{secondary}{black!67}
+\colorlet{axistext}{black!86}
+\colorlet{gridline}{black!25}
+
+\newcommand{\vol}{\operatorname{vol}}
+\newcommand{\diag}{\operatorname{diag}}
+\newcommand{\cut}{\operatorname{cut}}
+\newcommand{\ind}{\operatorname{ind}}
+\newcommand{\DOI}[1]{\href{https://doi.org/#1}{doi:\nolinkurl{#1}}}
+\newcommand{\arx}[1]{\href{https://arxiv.org/abs/#1}{arXiv:#1}}
+
+\title{\textbf{Adaptive Topic Consolidation for Text Streams}}
+\author{Kevin Bedoya\qquad Richard Ortega\\[.3em]
+        \normalsize Augenta Research}
+\date{\normalsize December 30, 2026}
+
+\begin{document}
+\maketitle
+
+\begin{abstract}
+A topic can survive a correction while the answer to a question about it changes completely.
+We study this distinction through Neurogenesis (NG), a system developed at Augenta for
+consolidating streams of text, initially for agent memory. We use BERTopic's separation
+of grouping and description to ask what else a topic needs if it must retain an identity,
+absorb new observations and support answers about the past. NG coupled a graph of semantic
+neighbors to decaying activity, recursive spectral partitioning and a ledger of successive
+groups. We derive the intended connection between slow diffusion and groups on a fixed graph, then
+give a reproducible eight-node example where a well-separated partition obstructs a
+two-source question. Historical evaluations expose a second problem. We traced an accuracy of 89.67\%
+on 1,307 LoCoMo questions to grouped verbatim events. We had initially
+attributed that score to an extraction pipeline. After a change to query expansion and answering, the share of 258 temporal questions with an annotated
+turn among the top 25 results rose from 74.42\% to 81.40\%
+while the number of correct answers fell from 233 to 218.
+The evidence led Augenta to prioritize access to the original text and to treat a topic
+as a possible aid to navigation. The experiments leave open when maintaining such an aid
+repays its cost.
+\end{abstract}
+
+\section{Why group text before a question arrives?}
+An assistant reading a long project history may answer dozens of questions about one
+decision. Finding the same scattered passages each time seems wasteful. If we could group
+them as they arrived, a later request might need only a short description and a few
+supporting passages. This was the economic premise of NG. It also describes a useful
+operation on document revisions, correspondence and incident logs, even when no assistant
+is involved.
+
+The difficulty is choosing what to preserve before knowing the question. A project
+overview rewards grouping repeated statements. An audit may turn on the only statement
+that dissented. We describe the system we built at Augenta and report our own measurements
+from 2026. We ask when the graph preserves the distinctions that matter
+to a reader, then examine the costs and errors introduced at each stage. Our historical
+comparisons include different readers and grading policies. They explain why we shifted
+our effort to search, but they cannot isolate its effect on accuracy.\footnote{\url{https://github.com/AugentaAI/augenta}.}
+
+\clearpage
+\section{What must survive consolidation?}\label{sec:loss}
+Consider three fictional records from one software project. The example is deliberately
+small enough that an investigator can read the whole history.
+
+\begin{figure}[!htbp]
+\centering
+\begin{tikzpicture}[x=1cm,y=1cm,font=\small,
+ txt/.style={anchor=west,inner sep=0pt},dot/.style={circle,fill=primary,inner sep=2.5pt}]
+ \draw[gridline,line width=1pt] (0,.2)--(0,-2.1);
+ \foreach \y/\d/\kind/\msg in {0/{3 May}/{Design note}/{Use a 30-second timeout for all clients.},
+ -.96/{6 May}/{Review thread}/{Try 5 seconds on mobile only.},
+ -1.92/{9 May}/{Release log}/{Reverted the mobile change. All clients use 30 seconds.}}{
+ \node[dot] at (0,\y) {};
+ \node[txt,font=\small\bfseries,text=primary] at (.35,\y) {\d};
+ \node[txt,font=\small,text=axistext] at (1.85,\y) {\kind};
+ \node[txt] at (4.68,\y) {\msg};}
+\end{tikzpicture}
+\caption{One topic, three different speech acts. A proposal on 6 May would be weak evidence of deployment on that date. The release log changes what can be inferred later.}
+\label{fig:timeline}
+\end{figure}
+
+\subsubsection*{A task-dependent definition of loss}
+For a history $H_t$ visible by time $t$, let $C(H_t)$ be the representation available to
+a reader, and let $a(q,H_t)$ denote the warranted answer to question $q$, including abstention.
+If two allowed histories $H_t$ and $H'_t$ yield the same representation but different warranted answers,
+\begin{equation}
+ C(H_t)=C(H'_t),\qquad a(q,H_t)\ne a(q,H'_t),
+ \label{eq:collision}
+\end{equation}
+the reader lacks a distinction the question requires. We use this as a design test. Which
+pairs of histories become indistinguishable after text extraction, admission, grouping or
+truncation of a reader's context?
+
+For example, replace the middle record with a proposal for 10 seconds. A summary saying
+only that the default is now 30 seconds is still accurate. It cannot answer which value was
+proposed. Equation~\eqref{eq:collision} concerns the representation the reader actually sees.
+A retained source identifier helps only if the reader can resolve it and has the budget
+and permission to do so.
+
+\subsubsection*{Measuring the stage at which evidence disappears}
+For a question with a nonempty annotated source set $G_q$, let $R_b(q)$ be the distinct
+source IDs exposed within budget $b$. With $\ind\{\cdot\}$ equal to one for a true
+condition and zero otherwise, two useful diagnostics are
+\[
+ I_{\rm any}=\ind\{G_q\cap R_b(q)\ne\varnothing\},\qquad
+ I_{\rm all}=\ind\{G_q\subseteq R_b(q)\}.
+\]
+A system can improve the first while still missing a necessary correction. Neither tells
+us whether the reader used a source correctly. Annotations may also omit valid alternatives.
+We therefore track membership, exposure and judged answers separately, and specify whether
+a budget counts ranked items, calls or tokens. In a top-$k$ selection, $k$ limits
+the number of items retained. A sample size $n$ in an accuracy result counts questions,
+whereas graph sizes and operation counts use $n$ for the number of active nodes.
+
+The available measurements differ in what they can verify. When a ranked item is
+an extracted claim, its source link can identify a turn even if the claim omits the
+relevant clause. In the later search experiments we have the displayed text and can
+test for a matching passage. Neither observation by itself establishes that the reader
+saw and correctly interpreted the decisive words.
+
+\clearpage
+\section{Topic modeling and related work}
+\subsubsection*{A comparison with BERTopic}
+BERTopic gives us a useful decomposition~\cite{bertopic}. In the familiar pipeline a
+sentence encoder supplies vectors, UMAP reduces their dimension, HDBSCAN finds dense
+regions, and a class-based term score describes each group. The grouping can change
+without changing the labeling rule. This is also a practical way to compare designs
+when terms like \emph{topic} and \emph{memory} are used for several distinct objects.
+NG implements its own graph procedure. Its connection to BERTopic is conceptual and,
+in the labeler, mathematical.
+
+\begin{table}[!htbp]
+\centering\small
+\setlength{\tabcolsep}{5pt}
+\caption{Choices in two pipelines. Both admit other configurations. We did not run a matched comparison of their topic quality.}
+\label{tab:pipelines}
+\begin{tabularx}{\linewidth}{@{}L{2.25cm}YY@{}}
+\toprule
+Decision & Common BERTopic configuration & NG configuration \\
+\midrule
+Unit & A document or chosen text segment & A dated observation, such as a turn or a claim with source references \\
+\addlinespace[2pt]
+Grouping & Density in a reduced space, with possible noise assignments & Recursive spectral partition of a weighted graph, with possible isolates \\
+\addlinespace[2pt]
+Description & Distinctive words from class-based TF--IDF & A related lexical score, an exemplar and optional generated prose \\
+\addlinespace[2pt]
+Across time & Time-specific topic representations or incremental model updates & Recompute local partitions and match groups by member overlap \\
+\bottomrule
+\end{tabularx}
+\end{table}
+
+BERTopic already supports time-slice descriptions of global topics, incremental fitting
+with compatible estimators, and agglomerative hierarchies~\cite{berdocs}. Our question
+was narrower. If two topics merge and then split, which source records should a request
+to the old topic return? A durable address makes this a question about bookkeeping as
+well as geometry.
+
+\subsubsection*{Where to put the temporal assumption}
+Evolutionary spectral clustering can put a penalty on change from the preceding
+partition~\cite{chi}. NG carries history in the edge weights and reconciles identities
+after partitioning. This allows a sudden split without paying an explicit smoothness
+penalty. It also lets a small change of graph produce a large change of identity.
+
+Recent work illustrates a different choice. After initialization, Pranji\'{c} et al.~\cite{pranjic} connect each new text embedding to its
+nearest predecessors. This keeps the graph connected as it grows. For a heterogeneous archive we wanted an unrelated new observation to be
+able to stand alone. A similarity floor permits that outcome at the cost of more isolates.
+A connected graph can be useful for spectral analysis even when the edge that connected
+it would be a poor reason to share evidence.
+
+We chose a graph because the same edge could carry activity during an update and count
+as a potential escape route during partitioning. This lets a designer test the consequences
+of changing a link in both operations. It also couples their errors. A spurious similarity
+can move activity between unrelated passages and make them harder to separate.
+
+\section{The Neurogenesis algorithm}\label{sec:algorithm}
+\subsection{From observations to a semantic graph}
+A \emph{fold} processes one collection's dated events to update its graph and groups.
+We describe the recursive configuration, with optional reweighting
+and token caps disabled. We identify differences from the earlier algorithm
+where they affect the interpretation of a run.
+
+\subsubsection*{Choosing a unit and admitting it}
+An observation comprises text, a time, contextual metadata (its \emph{frame}), an ID and
+a unit vector $x_i\in\mathbb R^p$. Here $i$ indexes observations and $p$ is the
+embedding dimension. A turn preserves the wording of a correction but may
+mix topics. Extracting several self-contained claims narrows the subject of each vector
+at the price of an interpretation before indexing. NG accepted either construction. The
+benchmarks used, among other encoders, BGE-M3~\cite{bge}. For a new unit vector $x$ and
+nonempty active set $V$, define
+\begin{equation}
+ j^*\in\arg\max_{j\in V}x^\top x_j,\qquad
+ \nu=1-\operatorname{clip}(x^\top x_{j^*},-1,1).
+\end{equation}
+Here $j^*$ indexes a nearest active observation, $\nu$ is the novelty score, and
+$\operatorname{clip}$ bounds the dot product to $[-1,1]$ to absorb roundoff.
+The first observation starts the graph without an activity deposit. Thereafter a small
+$\nu$ signals geometric similarity. Since $\|x-x_j\|^2=2(1-x^\top x_j)$, this is a nearest-neighbor
+radius test. Two statements with different numbers can fall inside the same radius.
+
+The early rule could merge observations on similarity alone. In the revised algorithm,
+$\nu<0.35$ gives the nearest node a raw activity deposit of $0.25$. The incoming ID
+aliases that node only if text, timestamp and frame all match exactly. Otherwise the new
+observation gets its own node, even if $\nu=0$. The raw deposit there is $\min(1,\nu)$.
+This preserves the last transition in $\mathrm{on}\to\mathrm{off}\to\mathrm{on}$ at distinct times. The price is
+keeping many rows that a purely geometric compression rule would collapse.
+
+\subsubsection*{Connecting near neighbors}
+At admission the engine considers up to three neighbors. A periodic refresh uses up to
+five per row. For ordinary semantic links it requires cosine at least $0.15$, takes the
+union of directed candidates and keeps the stronger affinity on overlap. Surviving old
+links can remain, so five is neither a degree bound nor a prescription to rebuild the graph
+from scratch. With self-links excluded, the affinity matrix $W$ has entries for nodes $i,j$ given by
+\[
+ W_{ij}=W_{ji}=s_{ij}\phi_{ij},\qquad s_{ij}\ge0,\quad\phi_{ij}\ge0.
+\]
+Here $s_{ij}$ is retained semantic affinity and $\phi_{ij}$ is a mutable multiplier,
+initially one. We wanted durable associations to reflect use as well as text. The two
+factors let us inspect which of those signals made a particular link strong.
+
+\clearpage
+\subsection{Diffusion as a model of shared relevance}
+A reader may retrieve one passage even when several bear on the question. NG gave each node a nonnegative
+activity $h_i$, called heat, so that a local impulse could influence its neighbors. The
+choice of a random walk imposes a discipline on this idea. In the absence of deposits and
+decay, a passage with many neighbors has to divide its influence among them.
+
+\subsubsection*{Mass, direction and units}
+Work on the positive-degree vertices of a fixed graph. Set $d_i=\sum_j W_{ij}$,
+$D=\diag(d)$ for the vector $d$ of weighted degrees, and $P=D^{-1}W$. A row of $P$ describes the destination of one step.
+Let $h(t)$ collect the activities in a column at time $t$ in days, with derivative
+$\dot h$. Write $I$ for the identity, $L$ for the symmetric normalized Laplacian
+and $\Delta t$ for elapsed days. For diffusion rate $\rho$ per day and half-life $T$ days,
+\begin{align}
+ \dot h &= \rho(P^\top-I)h-\frac{\log 2}{T}h, \nonumber\\
+ L &= I-D^{-1/2}WD^{-1/2}, \nonumber\\
+ h(t+\Delta t) &= 2^{-\Delta t/T} D^{1/2}\exp(-\rho\,\Delta t\,L)D^{-1/2}h(t).
+ \label{eq:heat}
+\end{align}
+The degree factors convert between the random walk and symmetric coordinates~\cite{lux}.
+They matter on an irregular graph. The ideal diffusion preserves mass, leaving uniform
+decay to scale the total by $2^{-\Delta t/T}$ (Appendix~\ref{app:checks}). An isolated vertex decays independently. The configured values are $\rho=1$
+per day and $T=30$ days. We chose separate time scales so that activity could spread across nearby notes before it
+decayed. These parameters are engineering choices.
+
+\subsubsection*{Deposits and finite capacity}
+For $n$ active nodes the capacity is $M=4n$ and total activity is
+$h_{\rm tot}=\sum_i h_i$. Let $\eta_i$ be the raw deposit at node $i$ and
+$\eta_{\rm tot}=\sum_i \eta_i>0$. For a scalar $z$, set $[z]_+=\max(0,z)$. Node $i$ gains
+\begin{equation}
+ \Delta h_i=\frac{\eta_i}{\eta_{\rm tot}}\,[M-h_{\rm tot}]_+
+ \bigl(1-\exp(-\eta_{\rm tot}/M)\bigr).
+ \label{eq:capacity}
+\end{equation}
+When activity is low and $\eta_{\rm tot}\ll M$, a deposit passes almost unchanged. Near saturation,
+all new deposits compete for the same remaining space, even across disconnected topics.
+The bound is global. Decreasing $n$ may leave $h_{\rm tot}>M$, in which case deposits pause.
+For a distinct near match, the neighbor receives its deposit before admission.
+The new node receives its deposit afterward, when capacity has risen by four.
+
+\subsubsection*{Approximating an evolving system}
+The implementation approximates the exponential action with a Chebyshev expansion on the
+shifted spectrum of $L$~\cite{hammond}. Repeated sparse products avoid forming a dense
+exponential. The application also batches deposits in nominal four-hour intervals, preserving
+their individual ages while using the cached diffusion operator at bin closure. A read
+can close a bin early. Reinforcement changes bond weights immediately, but the diffusion
+operator incorporates them on a rebuild, for example at the next admission or consolidation.
+If an edge first appears near the end of a bin, some earlier activity can diffuse along
+it retrospectively. Equation~\eqref{eq:heat} is exact between changes on a fixed graph.
+It does not make this batching policy exact.
+
+\clearpage
+\subsection{From slow diffusion to topics}
+The graph supplies a test for a proposed topic. A short random walk started inside it
+should tend to stay there. For a node set $S$ with complement $\bar S$, let $\vol(S)=\sum_{i\in S}d_i$ and
+$\cut(S)=\sum_{i\in S,j\notin S}W_{ij}$. Starting with probability $d_i/\vol(S)$
+inside $S$ of positive volume gives one-step escape probability $\cut(S)/\vol(S)$. The symmetric measure
+used for a partition is conductance,
+\begin{equation}
+ \Phi(S)=\frac{\cut(S)}{\min\{\vol(S),\vol(\bar S)\}} .
+\end{equation}
+The two quantities agree for the smaller side by volume. The code assigns zero when a
+side has zero volume. An all-graph topic therefore looks impermeable by convention.
+
+\subsubsection*{Why the bottom eigenvectors?}
+For any real signal $f$ on bonded nodes, write $u=D^{1/2}f$. Then
+\begin{equation}
+ u^\top Lu=\tfrac12\sum_{i,j} W_{ij}(f_i-f_j)^2.
+ \label{eq:energy}
+\end{equation}
+A small Rayleigh quotient $u^\top Lu/(u^\top u)$ for $u\ne0$ means small weighted variation relative to signal energy.
+For heat, $f=D^{-1}h$ and $u=D^{-1/2}h$. After removing uniform decay, the component of $u$
+along an eigenvector of $L$ with eigenvalue $\lambda_j$ (mode index $j$) scales by
+$\exp(-\rho\,\Delta t\,\lambda_j)$. These two readings of the same operator motivated our
+choice of a spectral method~\cite{lux}. Neither gives a semantic interpretation to a
+slow mode. Repeated speaker names can make a stronger boundary than subject matter.
+
+\subsubsection*{Selecting the number of groups}
+On at least two bonded nodes, order the lowest eigenvalues $0=\lambda_0\le\cdots\le\lambda_K$ with
+$K=\min(10,n_+-1)$ for $n_+$ bonded (positive-degree) nodes. Put $\delta_m=\lambda_m-\lambda_{m-1}$.
+Choose the smallest candidate group count $m$ maximizing $\delta_m$ over
+$2\le m\le K$. Let $\mathcal P=\{j:1\le j\le K,\ \delta_j>0\}$ index the positive gaps.
+If there is no candidate or $\mathcal P$ is empty, do not split. Otherwise accept $m$ only if
+\[
+ \delta_m\ \ge\ \frac{1.5}{|\mathcal P|}\sum_{j\in\mathcal P}\delta_j .
+\]
+The mean counts equal positive gaps separately. The first gap contributes when positive,
+although it cannot win. The factor 1.5 is heuristic. Appendix~\ref{app:checks} shows how a tiny perturbation can change the decision.
+
+For an accepted $m$, let $U_m$ contain the first $m$ eigenvectors and $X=D^{-1/2}U_m$.
+A greedy inner-simplex procedure picks $m$ extreme rows, successively removing
+directions already represented. Let $\mathcal I$ list their indices and $X_{\mathcal I}$
+be the square matrix of selected rows. The engine clips $X(X_{\mathcal I})^{-1}$ at zero and
+normalizes nonzero rows, falling back to a pseudoinverse for a singular simplex.
+This PCCA+-inspired construction~\cite{pcca} gives local membership weights without a
+subsequent crispness optimization. An argmax assigns a row to one child. The winning
+weight can still flag a bridge below $0.7$, but it does not grant two memberships.
+
+\clearpage
+\subsection{A partition that works and a question that fails}\label{sec:fixture}
+Take two four-passage documents $A$ and $B$, with passages $A_i$ and $B_i$ for $i=1,\ldots,4$. Within each document every pair has
+cosine $0.6$. Across documents matched paragraphs have cosine $0.2$, all other pairs zero.
+Use unit multipliers and keep all positive edges. These are realizable cosines. The
+resulting graph and the response to a unit impulse are shown below.
+
+\begin{figure}[!htbp]
+\centering
+\begin{tikzpicture}[x=1cm,y=1cm,font=\footnotesize]
+\begin{scope}[shift={(1.15,0)}]
+\foreach \x/\n/\col/\sg in {0/A/primary/-1,3.3/B/secondary/1}{
+ \node[font=\small\bfseries,text=\col] at (\x,3.88){Document \n};
+ \foreach \i in {1,2,3,4}{\coordinate (\n\i) at (\x,4.4-1.07*\i);}
+ \foreach \i/\j/\radius in {1/2/.23,2/3/.23,3/4/.23,1/3/.85,2/4/.85,1/4/1.37}{
+  \draw[\col,thick] (\n\i) .. controls +(\sg*\radius,0) and +(\sg*\radius,0) .. (\n\j);}
+}
+\foreach \i in {1,...,4}{
+ \draw[axistext,dashed] (A\i)--(B\i);
+ \foreach \n/\col in {A/primary,B/secondary}{
+ \node[fill=white,draw=\col,thick,circle,inner sep=2pt,text=\col] at (\n\i){$\n_{\i}$};}}
+\node[axistext] at (1.65,-.46) {Solid $0.6$\quad Dashed $0.2$};
+\end{scope}
+\begin{scope}[shift={(7.45,.08)},x=.361cm,y=6.15cm]
+\node[anchor=west,font=\small\bfseries] at (0,.624){Share of activity in $A$};
+\foreach \v/\pct in {0/50,.25/75,.5/100}{
+ \draw[gridline] (0,\v)--(20,\v);
+ \node[anchor=east,axistext] at (-.3,\v){\pct\%};}
+\foreach \t in {0,5,10,15,20}{
+ \node[anchor=north,axistext] at (\t,0){\t};}
+\draw[primary,line width=1.25pt,domain=0:20,samples=65] plot (\x,{.5*exp(-.2*\x)});
+\foreach \t in {0,1,5,10,20}{\fill[primary] (\t,{.5*exp(-.2*\t)}) circle (1.85pt);}
+\draw[primary,thin] (5,.184)--(6.2,.309)--(6.9,.309);
+\node[anchor=west,text=primary] at (6.85,.309){68.4\% at day 5};
+\node[anchor=north,axistext] at (10,-.076){Elapsed days};
+\end{scope}
+\end{tikzpicture}
+\caption{Two documents with four passages each. Each document forms a clique. Dots mark numerical evaluations of the fixed-graph heat kernel. The ordinate is a share of surviving activity, with uniform decay divided out.}
+\label{fig:fixture}
+\end{figure}
+
+\subsubsection*{Recovering the document boundary}
+Every degree is two. The normalized Laplacian spectrum is
+$0,0.2,1.2,1.2,1.2,1.4,1.4,1.4$. In exact arithmetic the gap after two modes is $1$,
+above the threshold $1.5(0.2+1+0.2)/3=0.7$. The split yields two groups of four with conductance $0.1$ each.
+The recursive routine returns precisely these groups. With all initial activity
+at $A_1$, the fraction in $A$ after $t$ days is
+$(1+\exp(-0.2t))/2$. The partition is clear even though the distinction fades as
+diffusion runs. Appendix~\ref{app:checks} gives the calculation and numerical checks.
+
+\subsubsection*{What the partition costs}
+Suppose $A_1$ contains a proposed limit and $B_1$ records the approved exception.
+A reader restricted to one group cannot exhibit both passages, even if its first match
+is perfect. On this question it can achieve $I_{\rm any}=1$ and must have
+$I_{\rm all}=0$ if both passages are required. A cross-group search that follows the
+matching edge could expose both in two reads. The example isolates a restriction on
+reading. It makes no prediction about whether a second reader would answer correctly.
+
+The opposite question is equally useful. If a reader needs the four sections of $A$,
+one group provides exactly those sections. Whether grouping helps depends on the
+distribution of future evidence sets relative to the boundaries. An intrinsic score
+computed from $W$ cannot settle that distribution.
+
+\clearpage
+\subsection{Topic identity across snapshots}
+\subsubsection*{Recursion and the cost of a boundary}
+NG calls a group at one snapshot a \emph{membrane}. After the first split it repeats
+the spectral procedure on each induced subgraph, recomputing its degrees. A narrower
+theme can become visible when the strongest global contrast disappears. In return,
+once a parent splits, ordinary recursion has no path to join two well-assigned children
+on opposite sides. Local refinements can preserve a poor first decision.
+
+The recursive routine requires at least two children of size four or more and stops at depth four,
+counting the root as zero. At flattening, a dropped bonded node can rejoin the leaf
+with greatest positive total edge weight to it. A true isolate receives no label. A
+separate optional stage can split an oversized leaf by token volume. The experiments
+discussed below span several versions, so these settings matter for reproduction.
+
+\subsubsection*{Keeping a topic address}
+An \emph{engram} is the ledger record that can persist across partitions. For each eligible
+group $S$ of at least two nodes and living record with prior membership $S_{\rm old}$,
+compute the Jaccard overlap $J$ and group strength
+\[
+ J(S,S_{\rm old})=\frac{|S\cap S_{\rm old}|}{|S\cup S_{\rm old}|},\qquad
+ \operatorname{strength}(S)=\frac{\log(1+|S|)}{\Phi(S)+0.05}.
+\]
+The engine permits identity matches at $J\ge0.30$. Strength combines size and
+separation, with conductance reevaluated on the full graph. The offset bounds the
+contribution of very small cuts. An unpartitioned graph benefits from the zero-volume
+convention, so strength is a poor standalone test of topic quality.
+
+\begin{table}[!htbp]
+\centering\small
+\setlength{\tabcolsep}{5pt}
+\caption{Ledger decisions when only the groups shown participate. Every observation survives.}
+\label{tab:identity}
+\begin{tabularx}{\linewidth}{@{}L{3.25cm}L{2.1cm}Y@{}}
+\toprule
+Change & Best overlap & Ledger result at threshold $0.30$ \\
+\midrule
+Eight split into $4+4$ & $4/8=0.50$ & One child inherits the ID. The other gets a new one.\\
+\addlinespace[2pt]
+Sixteen split into four equal groups & $4/16=0.25$ & All children get new IDs. The old record is marked forgotten.\\
+\addlinespace[2pt]
+Two groups of four merge & $4/8=0.50$ & Only one parent can continue under the merged membership.\\
+\bottomrule
+\end{tabularx}
+\end{table}
+
+The engine takes pairs in decreasing order of $J$, accepts each endpoint at most once and
+breaks ties by new group index and old record ID. This greedy reconciliation is inexpensive for sparse overlap.
+It cannot express two equally valid descendants under the same old ID. The word
+\emph{forgotten} describes a ledger transition here. It gives no count of destroyed facts.
+
+A surviving ID can also drift. A four-member group that replaces one member at every
+snapshot has consecutive overlap $3/5$. After four such changes it may share no member
+with the original group. An audit therefore needs both the address and the snapshot.
+
+\clearpage
+\subsection{How a topic becomes a retrieval decision}
+\subsubsection*{A readable label}
+A group needs a name for browsing. Following the class-based TF--IDF logic of
+BERTopic~\cite{bertopic}, the client projection pools filtered unigrams and adjacent
+bigrams within each group $c$. Write $n_{wc}$ for occurrences of term $w$, $N_c$ for all
+such occurrences in $c$, and $\bar N$ for the mean class length. For an observed term, its weight $\ell(w,c)$ is
+\begin{equation}
+ \ell(w,c)=\frac{n_{wc}}{N_c}
+ \log\left(1+\frac{\bar N}{\sum_{c'} n_{wc'}}\right).
+\end{equation}
+The index $c'$ runs over all classes, so the denominator counts occurrences across classes. A separate rule
+counts distinct supporting members. For $n_c\ge2$ member texts in class $c$, it requires
+$\max(2,\lceil0.15n_c\rceil)$ members, relaxing to two if necessary. The labeler chooses
+up to three terms and can return an empty label. These descriptors are computed after
+the fold and have no effect on admission or graph geometry.
+
+A reader might call the topic in Figure~\ref{fig:timeline} \emph{mobile timeout}.
+With the three records as a single class, the lexical rule selects \emph{clients},
+\emph{mobile} and \emph{seconds}. The word \emph{timeout} occurs only once, and
+the tokenizer drops both numbers.
+This is a reasonable bias for a reusable name. It is a damaging bias for an answer to a
+question about an unusual number. The label, a high-membership example and any generated
+synopsis have different roles.
+
+\subsubsection*{Why mix the passage with its group?}
+In the original single-group reader, let $\mathbf q$ be the unit embedding of question
+$q$ and $\mu_i$ the normalized sum of the current member vectors in node $i$'s group,
+assuming a nonzero sum. The weight $\alpha$ controls the contribution of the passage
+itself to its ranking score
+\begin{equation}
+ \operatorname{score}(i,q)=\alpha\mathbf q^\top x_i+(1-\alpha)\mathbf q^\top\mu_i,\qquad 0<\alpha<1.
+\end{equation}
+The second term offers context for a terse observation such as \emph{go ahead}. Within
+one group it is constant, so for $\alpha>0$ it cannot improve the ordering of that
+group's members. It can change which group wins. Retrieving the winner's group then
+makes a small score difference consequential for every other member.
+
+A ranked reader can gather items across groups instead. A hybrid reader can also retrieve
+candidates across living groups. These alternatives loosen different
+constraints. Expanding a winner's token budget cannot recover a passage excluded by
+membership. Broadening the candidate set can, provided that the passage still exists in
+the searchable projection. The benchmark must say which of these readers consumed the fold.
+
+How much did this choice matter? We tested 400 synthetic claims. Varying $\alpha$ from 0.05 to 0.95 changed the winning node
+for only one of 50 queries. Accuracy stayed flat across the tested weights. The team chose
+$\alpha=0.5$ as a neutral setting. A stronger test would ask questions for which the
+closest passage and the closest group disagree.
+
+\clearpage
+\subsection{When adaptation reinforces the wrong thing}
+\subsubsection*{From a useful passage to a stronger edge}
+If two notes repeatedly support successful work together, they may deserve a stronger
+association than their wording alone suggests. NG approximated this signal by concurrent
+activity. Over $\Delta t$ days a multiplier decays by
+$2^{-\Delta t/60}$. A recall splits its weight among distinct recorded IDs, equally by
+default or in proportion to supplied weights. An unresolved ID loses its share. Two IDs
+can resolve to the same node. After applying Equation~\eqref{eq:capacity} to the resolved
+shares, the engine updates eligible edges on a credited recall.
+\begin{equation}
+ \phi_{ij}\leftarrow \min\{3,\ \phi_{ij}+0.25h_i h_j\}
+ \quad\text{when}\quad\min(h_i,h_j)\ge0.1 .
+ \label{eq:plastic}
+\end{equation}
+The rule scans warm endpoints across the graph. It does not require either endpoint
+to have appeared in this answer. Two unrelated nodes at activity $0.2$ each therefore
+add $0.01$ to their edge on someone else's recall, before clipping. Diffusion makes
+such shared background activity plausible. Even a correct, well-cited response can
+strengthen an irrelevant association.
+
+We observed broad saturation under ambient activity.
+We subsequently disabled query feedback. With the optional
+weighting paths disabled, the partitioner reads the edge weights directly. In the absence
+of credited recalls, activity alone cannot change the partition of a fixed graph. We have
+no matched end-to-end run establishing a benefit from reinforcement.
+
+\subsubsection*{What a consolidation pass does}
+\begin{enumerate}
+\item Advance the event clock and close the activity bin. Apply outstanding edge decay
+before checking survival.
+\item Prune multipliers below $0.15$. Move previously bonded nodes with no surviving
+edges to cold storage. An isolated first observation is exempt.
+\item Refresh semantic candidates while respecting pruned pairs. Form the weighted graph,
+partition recursively and recompute leaf conductance.
+\item Reconcile memberships against the ledger. Project the current groups and their
+supporting observations for readers.
+\end{enumerate}
+
+An unreinforced multiplier of one reaches the pruning threshold after roughly 164 days.
+Removal waits for a sweep below the threshold. A detached observation can return through
+reactivation. Distinguishing an inactive node from a lost record is essential for
+interpreting a retention statistic.
+
+\subsubsection*{How to test whether a passage helped}
+A follow-up experiment could hold the query fixed, remove an exposed passage and measure
+whether the answer loses support. Such a test would be more expensive than measuring
+co-activity. It would target the specific relationship we wanted the update to learn.
+
+\clearpage
+\section{Computational and operational bottlenecks}
+\subsubsection*{The cost of keeping more observations}
+A sparse final graph can be expensive to obtain. Exact admission against $n$ active
+$p$-dimensional vectors takes order $np$ arithmetic per arrival. If nearly all observations
+remain active, a full replay of $N$ arrivals can therefore spend order $pN^2$ arithmetic
+on similarity alone. Batching changes how efficiently those products execute. It leaves
+the number of candidate pairs large. In comparison, a degree-$r$ polynomial filter on a
+fixed graph with $e$ undirected edges takes order $r(n+e)$ work per vector. Neither
+expression includes extracting claims, refreshing the graph or solving for its low modes.
+
+\begin{table}[!htbp]
+\centering\small
+\setlength{\tabcolsep}{5pt}
+\caption{Historical single-fold observations at thresholds $(0.12,0.55)$.
+The largest run had not completed at ten minutes. These timings do not identify a
+scaling exponent or a single dominant kernel.}
+\label{tab:scaling}
+\begin{tabular*}{\linewidth}{@{\extracolsep{\fill}}lrrrrrr@{}}
+\toprule
+Input claims & 250 & 500 & 1,000 & 2,000 & 3,000 & 7,046 \\
+\midrule
+Fold time (seconds) & 9.1 & 10.2 & 17.4 & 112.3 & 188.3 & $>600$ \\
+\bottomrule
+\end{tabular*}
+\end{table}
+
+\subsubsection*{Why small writes also took seconds}
+An October trace of an eight-message input exposes a different bottleneck.
+Of 4.731 seconds of stateless server time, 4.401 seconds went to extraction and embedding,
+0.014 to the fold, 0.299 to recall and 0.017 to the remaining work. Even eliminating
+the fold would have saved only 0.3\% on that request. The model and embedding spans
+overlapped, so summing their durations would overstate the time a user waited.
+
+A direct control used 14 synthetic claims and three trials per pattern. Eight serial groups took
+3.359 seconds at the median, eight parallel groups 0.720 seconds and one batch
+0.659 seconds. These measurements isolate the embedding service. They do not imply
+that the full request would speed up in the same proportion.
+
+Across four requests per mode the median client time was 4.27 seconds for stateless
+processing and 16.53 seconds for the warm persistent service. The latter also waited for
+annotation and job orchestration. A separate cold request timed out at 90.09 seconds,
+although the accepted job finished 164 seconds after job creation. Omitting this failure
+would hide the difference between accepting a write and making its result available.
+
+The large replay has no comparable breakdown. Without timings for admission, graph
+refresh and partitioning, we cannot tell which operation dominated. The short trace
+suggests a different measurement for interactive memory. How soon after a write can
+the reader find the original message, even if grouping is still in progress?
+
+\clearpage
+\section{Evidence from memory benchmarks}
+\subsection{The early calibration experiment}
+LoCoMo contains long, multi-session dialogues with annotated questions~\cite{locomo}.
+Its original answer metric includes normalized token F1. The subsequent results here
+use model judgments. We report the rubric and population of each run because the
+differences materially affect the interpretation.
+
+\subsubsection*{How the thresholds interacted with the encoder}
+On a sample of 900 BGE-M3 vectors, the median nearest-neighbor cosine was 0.774.
+About 97\% had a neighbor above 0.65, the similarity at which the early novelty rule
+started treating arrivals as redundant. Of 404,550 unordered pairs, 95.45\% cleared
+the old edge floor of 0.33. The first statistic uses the full sample,
+including future neighbors. The second precedes top-$k$ selection. Neither is an observed
+streaming merge rate or an edge density.
+
+\begin{table}[!htbp]
+\centering\small
+\setlength{\tabcolsep}{5pt}
+\caption{July comparison. Eight conversations, 6,054 submitted claims,
+1,682 questions including 375 adversarial, and 1,680 with evidence labels. One judge error per arm left 1,681 grades. The ranked reader used $k=25$, $\alpha=0.9$. GPT-5.6 Luna answered and graded.}
+\label{tab:calibration}
+\begin{tabularx}{\linewidth}{@{}Yrr@{}}
+\toprule
+Quantity & Original & Recalibrated \\
+\midrule
+Novelty threshold / minimum cosine & $0.35\,/\,0.33$ & $0.12\,/\,0.55$ \\
+Claims represented in living groups & 8.97\% & 85.88\% \\
+Any annotated turn covered by top five claims & 24.05\% & 51.85\% \\
+All annotated turns covered by top five claims & 14.46\% & 41.31\% \\
+Overall judged accuracy & 30.28\% & 51.75\% \\
+Adversarial accuracy & 86.93\% & 76.27\% \\
+Abstention on answerable questions & 57.08\% & 24.02\% \\
+\bottomrule
+\end{tabularx}
+\end{table}
+
+Admitting more observations while requiring stronger links left many more claims in living
+groups. Overall accuracy rose 21.5 percentage points, while adversarial accuracy fell
+10.7 points. The reader declined to answer far fewer answerable questions. Since the
+two thresholds moved together, the table cannot separate the effects of admission and
+edge selection. This experiment predates the distinct-observation rule in
+Section~\ref{sec:algorithm}.
+
+\subsubsection*{Why a lexical check could not certify an extraction}
+In separate ten-conversation telemetry, 6,323 of 7,046 claims failed a word-attestation
+check. The policy recorded those flags without rejecting the claims.
+A paraphrase can introduce an innocuous verb such as \emph{said}. Conversely, we observed
+an inversion of seconds and milliseconds that passed the check.
+Both units were present. Word occurrence missed which unit the source had rejected.
+The flag rate therefore estimates neither factual error nor false rejection.
+
+\clearpage
+\subsection{The corrected NG benchmark record}
+\subsubsection*{What was in the index?}
+In September we attributed an accuracy of 89.67\% on
+1,307 questions from eight conversations to an extraction pipeline. A later audit compared the
+underlying fold nodes with their inputs. All 6,154 nodes across the ten stored conversations
+matched the source event text verbatim, including session headers. The run used an identity
+adapter and extractive group text. The score describes a ranked reader over
+grouped original events. It cannot establish the quality of model-written claims.
+
+The audit compared two readers on the same flat partitions at thresholds
+$(0.12,0.55)$ with $k=200$ and the rubric in Table~\ref{tab:claims}. The original ox-alpha model scored 1,172/1,307 and
+was unavailable for a repeat run. GPT-5.6 Luna replaced it for both query expansion
+(HyDE~\cite{hyde}) and answering, scoring 1,162/1,307. It expanded every query,
+whereas the original often used the raw question. Among 258 temporal questions, the
+share with any annotated evidence in the first 25 results rose from 74.42\% to 81.40\%, yet
+correct answers fell from 233 to 218. Twenty previously correct answers were lost and
+five were gained. These aggregate shifts need not concern the same individual questions.
+
+A review of the 20 losses found nine date-anchoring errors. In five, the reader gave the
+date of the message instead of the event. In four, it left a relative date unresolved.
+The audit also found inconsistent application of the judge's 14-day tolerance.
+
+\subsubsection*{What happened with extracted claims?}
+\begin{table}[!htbp]
+\centering\small
+\setlength{\tabcolsep}{5pt}
+\caption{September 12 runs. Each cell gives correct answers out of 1,540
+LoCoMo category 1--4 questions across ten conversations. Qwen3.7 Flash graded without seeing
+evidence under a Mem0-style rubric. The rubric allowed partial list overlap and a 14-day date tolerance. Blank answers stayed in the denominator.}
+\label{tab:claims}
+\begin{tabularx}{\linewidth}{@{}YYrr@{}}
+\toprule
+Run & Claim extractor & Winning group & Ranked $k=200$ \\
+\midrule
+Pipeline replay & Nemotron & 757 (49.16\%) & 869 (56.43\%) \\
+Extractor study & Nemotron & 853 (55.39\%) & 912 (59.22\%) \\
+Extractor study & Qwen & 1,011 (65.65\%) & 1,079 (70.06\%) \\
+\bottomrule
+\end{tabularx}
+\end{table}
+
+The in-process replay used Nemotron 3.5 Lightning for extraction and answers, recursive
+folds and raw query embeddings. The two readers differed in $\alpha$ (0.5 versus 0.9),
+prompt, rendering and budget. Two answer errors occurred in the ranked replay across
+all five categories. The extractor study instead fixed the claim prompt,
+HyDE vectors and Qwen3.7 Flash answerer. For ranked retrieval, switching extractors gained
+305 answers and lost 138. This is one realization per extractor, with different inference
+routes and a judge from the same model family as one extractor.
+
+\subsubsection*{How much changed at grading time?}
+Regrading the \emph{same} 1,540 winning-group answers from the replay changed the strict
+count of 527 to 757. The second rubric accepted 238 former misses and rejected eight
+former hits. Neither rubric subsumed the other. Quoting the increase as an
+improvement in memory would assign a scoring change to the wrong part of the system.
+
+\clearpage
+\subsection{The later search experiments}
+\label{sec:search}
+The December studies let the agent search the original messages without NG
+consolidation. The archived scorer approximates $I_{\rm any}$ from
+Section~\ref{sec:loss} by looking for
+an annotated turn's first 20 normalized tokens in a displayed result. It uses the whole
+turn for lengths 4--19 and skips shorter turns. This text match can miss a useful
+excerpt or count a repeated passage from another turn.
+
+\begin{figure}[!htbp]
+\centering
+\begin{tikzpicture}[x=.92cm,y=.034cm,font=\footnotesize]
+\foreach \y in {0,25,50,75,100}{
+ \draw[gridline] (1,\y)--(12,\y);
+ \node[anchor=east,axistext] at (.93,\y){\y\%};}
+\foreach \x in {1,2,...,12}{\node[anchor=north,axistext] at (\x,0){\x};}
+\draw[primary,very thick] plot coordinates {(1,6.92)(2,64.4)(3,84.65)(4,89.88)(5,91.64)(6,92.10)(7,92.16)(8,92.23)(9,92.23)(10,92.23)(11,92.23)(12,92.23)};
+\draw[secondary,very thick,dashed] plot coordinates {(1,58.92)(2,75.96)(3,81.32)(4,83.34)(5,83.74)(6,84)(7,84.13)(8,84.19)(9,84.32)(10,84.32)(11,84.32)(12,84.32)};
+\foreach \x/\y in {1/6.92,2/64.4,3/84.65,12/92.23}{\fill[primary] (\x,\y) circle (2pt);}
+\foreach \x/\y in {1/58.92,2/75.96,3/81.32,12/84.32}{\fill[secondary] (\x,\y) ++(-1.7pt,-1.7pt) rectangle ++(3.4pt,3.4pt);}
+\node[anchor=west,primary] at (12.1,95.5) {Shell 92.23\%};
+\node[anchor=west,secondary] at (12.1,80) {Lexical 84.32\%};
+
+\node[axistext] at (6.5,-18) {Tool calls elapsed};
+\end{tikzpicture}
+\caption{Cumulative share with an annotated text match on 1,531 usable LoCoMo questions.
+Lexical search led 58.92\% to 6.92\% on the first call, when the shell often listed files.
+By call three the shell led 84.65\% to 81.32\%. The denominator stays fixed when an agent stops early.}
+\label{fig:curves}
+\end{figure}
+
+\begin{table}[!htbp]
+\centering\small
+\setlength{\tabcolsep}{5pt}
+\caption{December 9 study. Claude Haiku 5.5, GPT-4.1 with the Loom judge
+prompt, 1,540 category 1--4 questions. Resource columns are means per question.
+Tools allowed up to 12 calls, 8,000 characters per result and 30 seconds per call.}
+\label{tab:search}
+\begin{tabularx}{\linewidth}{@{}Yrrrr@{}}
+\toprule
+Interface & Judged accuracy & Input tokens & Calls & Seconds \\
+\midrule
+Read-only shell & 82.99\% & 12,210 & 3.09 & 4.08 \\
+Lexical search & 75.97\% & 6,731 & 2.19 & 2.88 \\
+Hybrid search & 66.75\% & 7,876 & 2.51 & 3.19 \\
+Read-only SQL & 81.17\% & 15,240 & 2.63 & 3.72 \\
+No tool & 0.13\% & 95 & 0 & 0.49 \\
+\bottomrule
+\end{tabularx}
+\end{table}
+
+The shell could select excerpts using ripgrep and awk. Lexical and hybrid search
+returned at most 50 rows each, SQL up to 200. Equal character limits therefore gave
+different reach. Lexical search used fewer input tokens than the shell. The shell returned
+a text match on more questions. The SQL minus shell accuracy difference of $-1.82$ percentage points had a
+paired 95\% interval of $[-3.90,0.50]$ points resampling whole conversations. The
+interval includes zero.
+
+\subsubsection*{A different reader on December 29}
+With Claude Opus 5.6 at medium effort and one SQL tool over messages indexed without
+embeddings or model calls, we measured 94.7\% on LoCoMo
+($n=1{,}540$, 13,218 mean input tokens) and 99.0\% on LongMemEval-S
+($495/500$, 10,755 tokens). GPT-4.1 graded both. The shorter guide was selected partly
+on 200 LongMemEval-S items. The other 300 scored 98.7\%. These runs changed the reader
+and instructions. They cannot estimate an effect of removing NG.
+
+\clearpage
+\subsection{When a derived representation still helps}
+Three contemporary studies help distinguish the value of a derived representation
+from the cost of making it the only route to an answer. The comparisons below are
+internal to each study. Even where question sets overlap, readers, available evidence
+and scoring protocols differ.
+
+\subsubsection*{Index the abstraction, return the source}
+Wu et al.~\cite{lme} kept a dialogue round as the retrieved value and changed the text
+used to find it. Their LongMemEval-M experiment used much longer histories than the
+S condition reported in Section~\ref{sec:search}.
+
+\begin{table}[!htbp]
+\centering\small
+\setlength{\tabcolsep}{5pt}
+\caption{Selected rows of Wu et al.~\cite[Table 3]{lme}. The last key concatenates both texts.
+GPT-4o reads the original rounds in every condition.}
+\label{tab:keys}
+\begin{tabularx}{\linewidth}{@{}Yrr@{}}
+\toprule
+Index key for the same round & Recall@10 & GPT-4o QA, top ten \\
+\midrule
+Round alone & 0.692 & 0.670 \\
+Extracted user facts alone & 0.654 & 0.664 \\
+Round plus extracted user facts & 0.784 & 0.720 \\
+\bottomrule
+\end{tabularx}
+\end{table}
+
+This is the closest test of a design revision we would make to NG. A derived description
+may supply a missing name or paraphrase. Keeping the underlying passage available also
+lets a reader check whether the abstraction changed a date or dropped a qualifier.
+
+\subsubsection*{How aggressively should a system consolidate?}
+Gupta et al.~\cite{gupta} reduce memory embeddings with UMAP, cluster with HDBSCAN
+and ask a language model which memories to merge or delete. NG used its groups to organize members and keep a ledger,
+though extraction could already have changed what a member said.
+
+On LoCoMo categories 1--4 with GPT-4.1-mini, the reported LLM score was 0.902 without
+consolidation. Minimum cluster sizes of 2, 5, 10 and 20 yielded reported memory-store compression of
+30.9, 21.7, 16.3 and 9.6\%, with scores of 0.876, 0.896, 0.892 and 0.898,
+respectively~\cite[Tables~1~and~5]{gupta}. The lowest minimum size gave the greatest compression
+and the lowest score. Scores varied little at the other three settings. These compression rates do not measure
+the number of tokens a reader consumed.
+
+\subsubsection*{Keep the notes as well?}
+In the Medium condition of LongMemEval-V2, a 451-question web-agent benchmark,
+Wu et al.~\cite[Table 2]{v2} report 0.570 for AgentRunbook-R with raw slices, state
+transitions and notes. With the same Qwen3.5-9B reader, removing slices gave 0.335,
+removing transitions 0.484 and removing notes 0.499. The reported memory-query
+latencies were 25.8 seconds with all three pools and 17.1, 18.5 and 20.5 seconds for
+the respective ablations. These timings cover gathering context for the reader.
+
+\clearpage
+\section{Why we moved toward search}
+In NG's single-group reader, a topic did three jobs. It summarized what recurred, gave that material an
+address and constrained what the reader could see. The first job rewards common features.
+The third is often decided by an exception. A correction to one number might leave a
+topic's name, center and membership almost unchanged, while reversing the answer to a
+user's next question.
+
+Our decision at Augenta was to invest in search over source material. A reader can
+issue a second query for the exception once it knows the rule, or follow a reference
+from a discussion to the document that superseded it. The access path can change from
+question to question. The reversal by the third call in Figure~\ref{fig:curves} is one reason to evaluate the
+whole investigation. Its cost in time and tokens is a reason to keep evaluating shorter
+paths as well.
+
+\subsubsection*{A matched test of the retrieval policy}
+Our historical runs do not isolate the effect of replacing NG with direct source search. A useful next test
+would keep the raw events, reader, judge, access policy and budget fixed and vary only
+how the reader can reach a passage.
+
+\begin{table}[!htbp]
+\centering\small
+\setlength{\tabcolsep}{5pt}
+\caption{Proposed experiment. No results for these matched conditions are claimed.}
+\label{tab:experiment}
+\begin{tabularx}{\linewidth}{@{}L{3cm}Y@{}}
+\toprule
+Condition & What the reader can inspect \\
+\midrule
+Source search & Original passages, with time and source identifiers.\\
+\addlinespace[2pt]
+Topic-assisted search & The same passages plus topic descriptions as additional search
+keys. Each hit leads back to the source.\\
+\addlinespace[2pt]
+Restricted groups & The same index, with all calls for one question confined to the
+first winning group. Record which required sources fall outside it.\\
+\bottomrule
+\end{tabularx}
+\end{table}
+
+Include changes of mind, retractions and cross-document exceptions alongside ordinary
+topic summaries. Score the answer and the cited passages separately. Record the delay
+from write to searchability, the share of questions with complete support, and failures
+including timeouts. Divide all ingestion, maintenance and query costs over a fixed horizon
+by the number of correctly supported answers. The ratio is undefined when none succeeds.
+Vary the number of reads per write to test the original amortization premise.
+
+The evidence here comes mainly from dialogues. We have no corresponding estimate for
+versioned manuals, legal correspondence or other document streams. Nor did these runs
+measure whether people found the topic labels useful for browsing.
+
+\subsubsection*{What remains useful}
+Low conductance gives a reason to inspect a group together. A ledger can
+explain when that group changed. Neither can decide which detail a future question will
+need. For the history in Figure~\ref{fig:timeline}, we would keep the label \emph{mobile timeout}, retain
+the three dated passages and let the reader inspect the proposal and its reversal.
+That is the role for adaptive consolidation we would test first.
+
+\clearpage
+\noindent\textbf{Use of AI tools.} The authors used OpenAI Codex to draft and revise the
+manuscript, prepare figures and numerical checks, and cross-check citations and
+benchmark results against source records.
+
+\begingroup
+\renewcommand{\baselinestretch}{1.0}\normalsize
+\setlength{\parskip}{0pt}
+\begin{thebibliography}{99}
+\setlength{\itemsep}{3pt}\setlength{\parsep}{0pt}\raggedright
+\bibitem{bertopic} M. Grootendorst. BERTopic: Neural topic modeling with a class-based TF-IDF procedure.
+Preprint, 2022. \arx{2203.05794}.
+\bibitem{berdocs} M. Grootendorst. BERTopic.
+\href{https://maartengr.github.io/BERTopic/getting_started/online/online.html}{Online},
+\href{https://maartengr.github.io/BERTopic/getting_started/topicsovertime/topicsovertime.html}{dynamic} and
+\href{https://maartengr.github.io/BERTopic/getting_started/hierarchicaltopics/hierarchicaltopics.html}{hierarchical}
+topic modeling. Accessed 30 Dec. 2026.
+\bibitem{chi} Y. Chi, X. Song, D. Zhou, K. Hino and B. L. Tseng.
+\href{https://www.microsoft.com/en-us/research/publication/evolutionary-spectral-clustering-incorporating-temporal-smoothness/}{Evolutionary spectral clustering by incorporating temporal smoothness}. \emph{KDD}, 153--162, 2007. \DOI{10.1145/1281192.1281212}.
+\bibitem{pranjic} M. Pranji\'{c}, B. Koloski, N. Lavra\v{c}, S. Pollak and M. Robnik-\v{S}ikonja.
+Incremental graph construction enables robust spectral clustering of texts.
+\emph{Machine Learning} 115, 225, 2026. \DOI{10.1007/s10994-026-07158-z}.
+\bibitem{bge} J. Chen, S. Xiao, P. Zhang, K. Luo, D. Lian and Z. Liu. M3-Embedding: Multi-linguality, multi-functionality, multi-granularity
+text embeddings through self-knowledge distillation. \emph{Findings of ACL}, 2318--2335, 2024. \DOI{10.18653/v1/2024.findings-acl.137}.
+\bibitem{lux} U. von Luxburg. A tutorial on spectral clustering. \emph{Statistics and Computing}
+17, 395--416, 2007. \DOI{10.1007/s11222-007-9033-z}.
+\bibitem{hammond} D. K. Hammond, P. Vandergheynst and R. Gribonval. Wavelets on graphs via
+spectral graph theory. \emph{Applied and Computational Harmonic Analysis} 30, 129--150, 2011.
+\DOI{10.1016/j.acha.2010.04.005}.
+\bibitem{pcca} S. R\"{o}blitz and M. Weber. Fuzzy spectral clustering by PCCA+: Application to Markov
+state models and data classification. \emph{Advances in Data Analysis and Classification} 7,
+147--179, 2013. \DOI{10.1007/s11634-013-0134-6}.
+\bibitem{locomo} A. Maharana, D.-H. Lee, S. Tulyakov, M. Bansal, F. Barbieri and Y. Fang. Evaluating very long-term conversational memory of LLM agents.
+\emph{ACL}, 13851--13870, 2024. \DOI{10.18653/v1/2024.acl-long.747}.
+\bibitem{hyde} L. Gao, X. Ma, J. Lin and J. Callan. Precise zero-shot dense retrieval without relevance
+labels. \emph{ACL}, 1762--1777, 2023. \DOI{10.18653/v1/2023.acl-long.99}.
+\bibitem{lme} D. Wu, H. Wang, W. Yu, Y. Zhang, K.-W. Chang and D. Yu. LongMemEval: Benchmarking chat assistants on long-term interactive
+memory. \href{https://proceedings.iclr.cc/paper_files/paper/2025/hash/d813d324dbf0598bbdc9c8e79740ed01-Abstract-Conference.html}{\emph{ICLR}, 2025}. \arx{2410.10813}.
+\bibitem{gupta} A. Gupta, D. Han, D. Madrigal, W.-N. Chen, M. Das, V. R\"{u}hle and S. Rajmohan. Long-term agent memory through complementary curation and
+consolidation. \emph{Findings of IJCNLP--AACL}, 4286--4294, 2026.
+\href{https://aclanthology.org/2026.findings-aacl.218/}{ACL Anthology 2026.findings-aacl.218}.
+\bibitem{v2} D. Wu, Z. Ji, A. Kawatkar, B. Kwan, J.-C. Gu, N. Peng and K.-W. Chang. LongMemEval-V2: Evaluating long-term agent memory toward experienced
+colleagues. Preprint, 2026. \arx{2605.12493}.
+\end{thebibliography}
+\endgroup
+
+\clearpage
+\appendix
+\section{Calculations and reproducibility}
+\label{app:checks}
+\subsubsection*{Coordinate convention}
+For a fixed undirected nonnegative graph restricted to positive degrees, the normalized
+Laplacian and random-walk operators are related by diagonal similarity~\cite{lux}.
+Substituting $W=W^\top$ gives $D^{1/2}LD^{-1/2}=I-WD^{-1}=I-P^\top$.
+Applying this identity to the exponential series gives Equation~\eqref{eq:heat}.
+For the all-ones column $\mathbf{1}$, $P\mathbf{1}=\mathbf{1}$. Hence the contribution of $P^\top-I$ to
+$\mathrm{d}(\mathbf{1}^\top h)/\mathrm{d}t$ vanishes. Thus diffusion preserves total activity
+before decay. Polynomial evaluation introduces approximation error~\cite{hammond}.
+
+The two-document example has constant degree, so the degree factors cancel. To check
+their implementation separately, put one unit of activity at the center of an unweighted
+three-node path. With unit diffusion rate and no decay, the center's mass $h_{\rm ctr}(t)$ satisfies
+$h_{\rm ctr}'=1-2h_{\rm ctr}$ and $h_{\rm ctr}(0)=1$. It equals $(1+\exp(-2t))/2$, with the remainder split equally
+between the leaves. We checked all three values at $t=0,0.25,1,5$.
+
+\subsubsection*{The two-document graph}
+Subscripts on $\mathbf{1}$ and $I$ give their size. With within-document block $W_{\rm in}$,
+\[
+ W=\begin{pmatrix}W_{\rm in}&0.2I_4\\0.2I_4&W_{\rm in}\end{pmatrix},\qquad
+ W_{\rm in}=0.6(\mathbf{1}_4\mathbf{1}_4^\top-I_4).
+\]
+The constant direction of $W_{\rm in}$ has eigenvalue $1.8$, and the three orthogonal directions
+have eigenvalue $-0.6$. Symmetric and antisymmetric copies across documents add or
+subtract $0.2$ from each eigenvalue. Hence $I_8+W$ has eigenvalues $3,2.6,0.6,0.2$
+with multiplicities $1,1,3,3$. It is a positive definite Gram matrix of unit vectors.
+The spectrum in Section~\ref{sec:fixture} follows from $L=I_8-W/2$. The two lowest modes are
+proportional to $(\mathbf{1}_4,\pm\mathbf{1}_4)$, so $X$ has one distinct row per document. Each side has volume eight
+and cut weight $0.8$. Each node sends one tenth of its jump probability across the cut.
+For the share $F_A(t)$ of activity in $A$, $F_A'=0.1(1-F_A)-0.1F_A$ and $F_A(0)=1$. Solving gives the
+curve in Figure~\ref{fig:fixture}. The share is independent of uniform decay.
+
+\subsubsection*{Why the exact gap threshold deserves care}
+Two disjoint four-cliques with edge weight $1/3$ have normalized spectrum
+$0,0,4/3,\ldots,4/3$. Only one gap is positive. The prominence rule compares that
+gap with 1.5 times itself and declines the split. For $0<\epsilon<2/3$, raise each edge of a perfect
+matching in each clique by $\epsilon$ and lower the other edges by $\epsilon/2$.
+Degrees remain one. The six nonzero eigenvalues become $4/3-2\epsilon$ twice and
+$4/3+\epsilon$ four times, by decomposing into the contrast between pairs and the
+two within-pair contrasts in each clique. A second positive gap enters the mean.
+For $\epsilon=10^{-12}$ the rule selects two. Even rounding near a repeated eigenvalue
+can change that count. This is a property of the threshold, not a connectivity guarantee.
+
+\subsubsection*{Scope of verification}
+We compared the numerical heat kernel with the eight-node calculation at days
+0, 1, 5, 10 and 20 to absolute tolerance $10^{-7}$ and supplied the two analytic
+spectra above to the count selector. Historical scores
+come from recorded runs. The underlying private traces are unavailable for independent
+public replication. The examples require no private text or model calls.
+\end{document}

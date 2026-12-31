@@ -1,0 +1,49 @@
+azure-core==1.41.0
+    # via azure-identity
+azure-identity==1.25.3
+    # via augenta-cognition-llm-transport
+certifi==2026.7.22
+    # via requests
+cffi==2.1.1 ; platform_python_implementation != 'PyPy'
+    # via cryptography
+charset-normalizer==3.5.1
+    # via requests
+colorama==0.4.6 ; sys_platform == 'win32'
+    # via pytest
+cryptography==50.0.1
+    # via
+    #   azure-identity
+    #   msal
+    #   pyjwt
+idna==3.19
+    # via requests
+iniconfig==2.3.0
+    # via pytest
+msal==1.38.0
+    # via
+    #   azure-identity
+    #   msal-extensions
+msal-extensions==1.3.1
+    # via azure-identity
+packaging==26.3
+    # via pytest
+pluggy==1.6.0
+    # via pytest
+pycparser==3.0 ; implementation_name != 'PyPy' and platform_python_implementation != 'PyPy'
+    # via cffi
+pygments==2.21.0
+    # via pytest
+pyjwt==2.15.0
+    # via msal
+pytest==9.1.1
+    # via augenta-cognition-llm-transport
+requests==2.34.2
+    # via
+    #   azure-core
+    #   msal
+typing-extensions==4.16.0
+    # via
+    #   azure-core
+    #   azure-identity
+urllib3==2.8.0
+    # via requests

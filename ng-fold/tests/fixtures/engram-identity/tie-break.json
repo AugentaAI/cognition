@@ -1,0 +1,90 @@
+{
+  "description": "Two exact ties. e007 links seq 1 and seq 2 equally (Jaccard 1/3, overlap 1/2): the OLDER, seq 1, keeps it (its id sorts after seq 2's, so id order would choose wrong) and seq 2 is absorbed. Seq 3 links e009 and e008 equally (1/2, 1): e009 keeps it on member order (n11 < n13; engine-id order would choose e008) and e008 is a split child, seq 4.",
+  "same_lineage": false,
+  "state": {
+    "namespace": "org_1:ws_1",
+    "next_seq": 4,
+    "identities": {
+      "eng_c73de7021df4465577b3fb45": {
+        "seq": 1,
+        "engine_id": "e001",
+        "members": ["n01", "n02", "n03", "n04"]
+      },
+      "eng_9c272040fb212b66363672f1": {
+        "seq": 2,
+        "engine_id": "e002",
+        "members": ["n05", "n06", "n07", "n08"]
+      },
+      "eng_f598423058377a7f7738c2d3": {
+        "seq": 3,
+        "engine_id": "e003",
+        "members": ["n11", "n12", "n13", "n14"]
+      }
+    }
+  },
+  "formed": {
+    "e007": ["n01", "n02", "n05", "n06"],
+    "e009": ["n11", "n12"],
+    "e008": ["n13", "n14"]
+  },
+  "expected": {
+    "ids": {
+      "e007": "eng_c73de7021df4465577b3fb45",
+      "e008": "eng_229f47851c21b92a599004e2",
+      "e009": "eng_f598423058377a7f7738c2d3"
+    },
+    "minted": ["eng_229f47851c21b92a599004e2"],
+    "retired": {
+      "eng_9c272040fb212b66363672f1": "eng_c73de7021df4465577b3fb45"
+    },
+    "events": [
+      {
+        "kind": "update",
+        "id": "eng_c73de7021df4465577b3fb45",
+        "members_before": 4,
+        "members_after": 4
+      },
+      {
+        "kind": "merge",
+        "id": "eng_c73de7021df4465577b3fb45",
+        "members_before": 4,
+        "members_after": 4,
+        "absorbed": ["eng_9c272040fb212b66363672f1"]
+      },
+      {
+        "kind": "update",
+        "id": "eng_f598423058377a7f7738c2d3",
+        "members_before": 4,
+        "members_after": 2
+      },
+      {
+        "kind": "split",
+        "id": "eng_f598423058377a7f7738c2d3",
+        "members_before": 4,
+        "members_after": 2,
+        "into": ["eng_229f47851c21b92a599004e2"]
+      }
+    ],
+    "next_state": {
+      "namespace": "org_1:ws_1",
+      "next_seq": 5,
+      "identities": {
+        "eng_c73de7021df4465577b3fb45": {
+          "seq": 1,
+          "engine_id": "e007",
+          "members": ["n01", "n02", "n05", "n06"]
+        },
+        "eng_f598423058377a7f7738c2d3": {
+          "seq": 3,
+          "engine_id": "e009",
+          "members": ["n11", "n12"]
+        },
+        "eng_229f47851c21b92a599004e2": {
+          "seq": 4,
+          "engine_id": "e008",
+          "members": ["n13", "n14"]
+        }
+      }
+    }
+  }
+}

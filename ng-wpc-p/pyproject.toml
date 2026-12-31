@@ -1,0 +1,28 @@
+[build-system]
+requires = ["setuptools>=77.0.3"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "augenta-cognition-ng-wpc-p"
+version = "0.1.0"
+description = "Segment messages and documents, synthesize claims and check their grounding."
+license = "Apache-2.0"
+license-files = ["LICENSE"]
+requires-python = ">=3.14"
+dependencies = [
+    "augenta-cognition-llm-transport==0.1.0",
+    "augenta-cognition-at-classifier==0.1.0",
+]
+
+[project.optional-dependencies]
+formats = ["pypdf>=6.16.2"]
+test = ["pytest>=7", "pypdf>=6.16.2"]
+
+[tool.setuptools.packages.find]
+where = ["src"]
+include = ["cognition.ng_wpc_p", "cognition.ng_wpc_p.*"]
+namespaces = true
+
+[tool.uv.sources]
+augenta-cognition-at-classifier = { path = "../at-classifier", editable = true }
+augenta-cognition-llm-transport = { path = "../llm-transport", editable = true }
